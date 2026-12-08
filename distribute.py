@@ -497,15 +497,54 @@ def run_suggest():
     print("Gotowe.")
 
 
+def revert(date_s, apply):
+    """Zdejmuje uborki z kalendarzy sprzątaczek na dany dzień (tylko wydarzenia z UID).
+    Ręczne wpisy (bez UID) zostają. Po usunięciu sync_cleanings() dopisze je z powrotem do głównego."""
+    target = date.fromisoformat(date_s)
+    print(f"{'REVERT-APPLY' if apply else 'REVERT-DRY'} – zdejmowanie uborek z kalendarzy sprzątaczek na {target:%d.%m.%Y}")
+    service = build("calendar", "v3", credentials=ac.get_credentials())
+    calendars = ac.load_employee_calendars()
+    if not calendars:
+        sys.exit("❌ Brak kalendarzy sprzątaczek w zakładce „ID Cleaning”.")
+    to_remove = []
+    for name, cid in calendars.items():
+        evs = ac.get_calendar_events(service, cid, target, target)
+        if evs is None:
+            sys.exit(f"❌ Nie udało się odczytać kalendarza „{name}” – przerwano.")
+        for ev in evs:
+            if ac.extract_uids_from_description(ev["description"]):
+                to_remove.append((name, cid, ev))
+    for name, _, ev in to_remove:
+        print(f"➖ {name}: {ev['summary']}")
+    print(f"Do zdjęcia: {len(to_remove)}")
+    if not apply:
+        print("REVERT-DRY – nic nie usunięto.")
+        return
+    ok, fail = 0, 0
+    for name, cid, ev in to_remove:
+        try:
+            service.events().delete(calendarId=cid, eventId=ev["id"]).execute()
+            ok += 1
+        except Exception as e:
+            fail += 1
+            print(f"❌ Błąd usuwania {name}: {ev['summary']}: {e}")
+    print(f"Usunięto: {ok}, błędy: {fail}. Teraz uruchom synchronizację – dopisze uborki do głównego kalendarza.")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--date", default="", help="YYYY-MM-DD (dla dry-run/apply)")
-    p.add_argument("--mode", choices=["dry-run", "apply", "suggest"], default="dry-run")
+    p.add_argument("--mode", choices=["dry-run", "apply", "suggest", "revert-dry", "revert-apply"], default="dry-run")
     p.add_argument("--cleaners", default="", help="opcjonalnie: tylko te panie, po przecinku")
     p.add_argument("--main-only", action="store_true", help="przypisuj tylko, gdy pani jest główną (bez zastępstw)")
     a = p.parse_args()
     if a.mode == "suggest":
         run_suggest()
+        return
+    if a.mode in ("revert-dry", "revert-apply"):
+        if not a.date:
+            sys.exit("❌ Podaj --date dla cofania.")
+        revert(a.date, apply=a.mode == "revert-apply")
         return
     if not a.date:
         sys.exit("❌ Podaj --date dla trybu dry-run/apply.")
