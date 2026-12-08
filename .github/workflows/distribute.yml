@@ -20,6 +20,10 @@ on:
         description: "Opcjonalnie: tylko te panie, po przecinku (puste = wszystkie)"
         required: false
         default: ""
+      main_only:
+        description: "Tylko główna pani (bez przypisywania jako zastępstwo)"
+        type: boolean
+        default: false
 
 # Ta sama grupa co cykliczna synchronizacja – nie biegają jednocześnie i nie nadpisują się.
 concurrency:
@@ -46,9 +50,13 @@ jobs:
           IN_DATE: ${{ inputs.date }}
           IN_MODE: ${{ inputs.mode }}
           IN_CLEANERS: ${{ inputs.cleaners }}
+          IN_MAIN_ONLY: ${{ inputs.main_only }}
           GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
           IDO_DOMAIN: ${{ secrets.IDO_DOMAIN }}
           IDO_LOGIN: ${{ secrets.IDO_LOGIN }}
           IDO_KEY: ${{ secrets.IDO_KEY }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-        run: python distribute.py --date "$IN_DATE" --mode "$IN_MODE" --cleaners "$IN_CLEANERS"
+        run: |
+          EXTRA=""
+          if [ "$IN_MAIN_ONLY" = "true" ]; then EXTRA="--main-only"; fi
+          python distribute.py --date "$IN_DATE" --mode "$IN_MODE" --cleaners "$IN_CLEANERS" $EXTRA
