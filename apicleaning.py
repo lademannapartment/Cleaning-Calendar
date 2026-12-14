@@ -254,16 +254,23 @@ def manual_rooms(existing):
     return [r for r in summary_rooms(existing.get("summary", "")) if r not in auto]
 
 
+def room_key(r):
+    """Sortowanie numerów pokoi po liczbie (2 przed 10), a nie tekstowo."""
+    r = (r or "").strip()
+    return (0, int(r), "") if r.isdigit() else (1, 0, r)
+
+
 def add_rooms_to_summary(summary, rooms):
     if not rooms or " - CZYTAJ OPIS" not in summary:
         return summary
     head, tail = summary.split(" - CZYTAJ OPIS", 1)
-    extra = ",".join(rooms)
     m = re.search(r"\(([^()]*)\)\s*$", head)
     if m and not is_unit_marker(m.group(1)):
-        head = f"{head[:m.start()]}({m.group(1).strip()},{extra})"
+        existing = [x.strip() for x in m.group(1).split(",") if x.strip()]
+        merged = sorted(set(existing + list(rooms)), key=room_key)
+        head = f"{head[:m.start()]}({','.join(merged)})"
     else:
-        head = f"{head} ({extra})"
+        head = f"{head} ({','.join(sorted(set(rooms), key=room_key))})"
     return f"{head} - CZYTAJ OPIS{tail}"
 
 
@@ -717,10 +724,10 @@ def build_summary(g):
     chem = " + CHEMIA" if g.get("chem") else ""
     ext = g.get("ext_rooms") or set()
 
-    plain = sorted(r for r in g["rooms"] if r and r not in ext)
+    plain = sorted((r for r in g["rooms"] if r and r not in ext), key=room_key)
     head = g["base"] + (f" ({','.join(plain)})" if plain else "")
 
-    tags = [f"Pokój {r} przedluzenie" for r in sorted(r for r in ext if r)]
+    tags = [f"Pokój {r} przedluzenie" for r in sorted((r for r in ext if r), key=room_key)]
     if "" in ext:
         tags.append("przedluzenie")
 
