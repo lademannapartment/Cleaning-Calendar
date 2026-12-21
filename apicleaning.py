@@ -82,6 +82,8 @@ CHEM_EXTRA_NOTES = {
     "TRAKT ŚW. WOJCIECHA 99/3A": "Chemię trzeba policzyć zarówno w apartamentach, jak i w pokoju na tym adresie.",
     "DŁUGI TARG 25/27 M.8": "Chemię liczymy w mieszkaniu 8 i 12 – pokoje i apartamenty trzeba policzyć razem.",
     "DŁUGI TARG 25/27 M.12": "Chemię liczymy w mieszkaniu 8 i 12 – pokoje i apartamenty trzeba policzyć razem.",
+    "CHROBREGO 5A/4": "Chemię liczymy w mieszkaniu 5A/4 i 5B/16 – pokoje i apartamenty trzeba policzyć razem.",
+    "CHROBREGO 5B/16": "Chemię liczymy w mieszkaniu 5A/4 i 5B/16 – pokoje i apartamenty trzeba policzyć razem.",
 }
 
 # Zestawy adresów: gdy w tym samym dniu jest więcej niż jedna uborka z zestawu,
@@ -91,6 +93,8 @@ CHEM_SAME_DAY_NOTES = [
      "Dziś na tym adresie jest kilka apartamentów – chemię trzeba policzyć w każdym z nich."),
     ({"DŁUGI TARG 25/27 M.8", "DŁUGI TARG 25/27 M.12"},
      "Dziś chemię liczymy zarówno w mieszkaniu 8, jak i 12."),
+    ({"CHROBREGO 5A/4", "CHROBREGO 5B/16"},
+     "Dziś chemię liczymy zarówno w mieszkaniu 5A/4, jak i 5B/16."),
 ]
 
 DEFAULT_CHEM_TEXT = """Miejsca trudnodostępne: W pomieszczeniach o niskim standardzie (brak światła, piwnice, obecność insektów/gryzoni) nie ma obowiązku ręcznego liczenia na miejscu. Proszę o wykonanie wyraźnych zdjęć zapasów – stan zostanie zliczony online na ich podstawie.
