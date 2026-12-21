@@ -60,7 +60,9 @@ CHEM_EXCLUDE_SUBSTR = ("SZEMUD",)       # adresy, których chemia nigdy nie doty
 SZEMUD_CALENDAR_ID = "caca34d99a291615acd2a1717191e02c4bc5577f6952a1805751769ba7c89d29@group.calendar.google.com"
 SZEMUD_ROUTE_PARTS = ("SZEMUD", "SZTUTHOFU 18")
 # Tolerujemy literówki w IdoBooking („właściela”, „właściciela”)
+# Pełna reguła: „na prośbę właściciela” + dni (pon–piątek / weekend). Samo „blokada na prośbę właścicieli” nie wystarcza.
 OWNER_BLOCK_RE = re.compile(r"pro[sś]b[ęe]\s+w[łl]a[sś]ci", re.IGNORECASE)
+OWNER_BLOCK_DAYS_RE = re.compile(r"weekend", re.IGNORECASE)
 CHEM_HEADER = f"🧴 {CHEM_MARK.upper()} - policz stany i uzupełnij braki:"
 CHEM_DONE = "✅"
 CHEM_CHECKED = ("TRUE", "TAK", "1", "YES")
@@ -890,7 +892,8 @@ def szemud_route(g):
     if not all(part in base for part in SZEMUD_ROUTE_PARTS):
         return False
     # Aktywna blokada „na prośbę właściciela” – sprzątanie zostaje w głównym kalendarzu (flamingo)
-    return not any(OWNER_BLOCK_RE.search(d or "") for d in g.get("details", []))
+    return not any(OWNER_BLOCK_RE.search(d or "") and OWNER_BLOCK_DAYS_RE.search(d or "")
+                   for d in g.get("details", []))
 
 
 def sync_employee_calendars(service, groups, notes, extras, chem_texts, employee_cals, today):
