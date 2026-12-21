@@ -802,13 +802,13 @@ def build_event_body(g, notes, extras, chem_texts):
     lines = ([f"💡 Uwagi: {note}"] if note else []) + ([f"➕ Dodatkowe zadania: {extra}"] if extra else [])
     lines = (lines + [""] if lines else []) + g["details"]
     if g.get("multi_note"):
-        lines += ["", g["multi_note"]]
+        lines += ["", f"<b>⚠️ {g['multi_note']}</b>"]
     if g.get("chem"):
         chem_txt = find_in(g["base"], chem_texts) or DEFAULT_CHEM_TEXT
         extra = next((v for k, v in CHEM_EXTRA_NOTES.items() if addr_match(k, g["base"])), "")
         extra = extra or CHEM_BUILDING_NOTES.get(building_of(g["base"]), "")
         if extra:
-            chem_txt = f"{chem_txt}\n\n{extra}"
+            chem_txt = f"{chem_txt}\n\n<b>⚠️ {extra}</b>"
         lines += ["", CHEM_HEADER, chem_txt]
 
     lines.append(f"\nUID:{','.join(g['uids'])}")
