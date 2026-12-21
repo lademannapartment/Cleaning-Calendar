@@ -808,7 +808,7 @@ def build_event_body(g, notes, extras, chem_texts):
         extra = next((v for k, v in CHEM_EXTRA_NOTES.items() if addr_match(k, g["base"])), "")
         extra = extra or CHEM_BUILDING_NOTES.get(building_of(g["base"]), "")
         if extra:
-            chem_txt = f"{chem_txt}\n\n{extra}"
+            chem_txt = f"{chem_txt}\n\n<b>⚠️ {extra}</b>"
         lines += ["", CHEM_HEADER, chem_txt]
 
     lines.append(f"\nUID:{','.join(g['uids'])}")
