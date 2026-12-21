@@ -86,6 +86,19 @@ CHEM_EXTRA_NOTES = {
     "CHROBREGO 5B/16": "Chemię liczymy w mieszkaniu 5A/4 i 5B/16 – pokoje i apartamenty trzeba policzyć razem.",
 }
 
+# Budynki Pow 3A / Pow 3B (rozpoznawane po numerze budynku w nazwie, np. „Pow 3a/15”)
+CHEM_BUILDING_NOTES = {
+    "3A": "Chemię liczymy w każdym mieszkaniu Pow 3A osobno.",
+    "3B": "Chemię liczymy osobno we wszystkich mieszkaniach Pow 3B.",
+}
+CHEM_BOTH_BUILDINGS_NOTE = "Dziś chemię liczymy zarówno w Pow 3A, jak i w Pow 3B – w każdym mieszkaniu osobno."
+
+
+def building_of(base):
+    m = re.match(r"\s*POW\s*(3[AB])\s*/", base or "", re.I)
+    return m.group(1).upper() if m else None
+
+
 # Zestawy adresów: gdy w tym samym dniu jest więcej niż jedna uborka z zestawu,
 # każda z nich dostaje dopisek (klucze dopasowywane przez addr_match).
 CHEM_SAME_DAY_NOTES = [
@@ -745,6 +758,18 @@ def build_groups(apartments):
                 for g in gs:
                     g["multi_note"] = text
 
+    # Pow 3A i Pow 3B tego samego dnia: każda uborka z obu budynków dostaje dopisek
+    by_day_bld = defaultdict(list)
+    for key, g in groups.items():
+        day_s, _ = key.split("_", 1)
+        bld = building_of(g["base"])
+        if bld:
+            by_day_bld[day_s].append((bld, g))
+    for items in by_day_bld.values():
+        if {b for b, _ in items} >= {"3A", "3B"}:
+            for _, g in items:
+                g["multi_note"] = CHEM_BOTH_BUILDINGS_NOTE
+
     return groups, data_incomplete, notes
 
 
@@ -781,6 +806,7 @@ def build_event_body(g, notes, extras, chem_texts):
     if g.get("chem"):
         chem_txt = find_in(g["base"], chem_texts) or DEFAULT_CHEM_TEXT
         extra = next((v for k, v in CHEM_EXTRA_NOTES.items() if addr_match(k, g["base"])), "")
+        extra = extra or CHEM_BUILDING_NOTES.get(building_of(g["base"]), "")
         if extra:
             chem_txt = f"{chem_txt}\n\n{extra}"
         lines += ["", CHEM_HEADER, chem_txt]
