@@ -59,7 +59,8 @@ CHEM_EXCLUDE_SUBSTR = ("SZEMUD",)       # adresy, których chemia nigdy nie doty
 # chyba że w aktywnej blokadzie jest „na prośbę właściciela” – wtedy zostają w głównym kalendarzu.
 SZEMUD_CALENDAR_ID = "caca34d99a291615acd2a1717191e02c4bc5577f6952a1805751769ba7c89d29@group.calendar.google.com"
 SZEMUD_ROUTE_PARTS = ("SZEMUD", "SZTUTHOFU 18")
-OWNER_BLOCK_RE = re.compile(r"pro[sś]b[ęe] w[łl]a[sś]ciciela", re.IGNORECASE)
+# Tolerujemy literówki w IdoBooking („właściela”, „właściciela”)
+OWNER_BLOCK_RE = re.compile(r"pro[sś]b[ęe]\s+w[łl]a[sś]ci", re.IGNORECASE)
 CHEM_HEADER = f"🧴 {CHEM_MARK.upper()} - policz stany i uzupełnij braki:"
 CHEM_DONE = "✅"
 CHEM_CHECKED = ("TRUE", "TAK", "1", "YES")
@@ -1407,6 +1408,16 @@ def sync_cleanings():
     szemud_by_uid = index_by_uid(szemud_events)
     for key, g in groups.items():
         if not szemud_route(g):
+            # Blokada właściciela: sprzątanie wraca do głównego kalendarza – usuwamy kopię z Szemud
+            for ev_s in [szemud_by_uid[u][0] for u in g["uids"] if szemud_by_uid.get(u)]:
+                if same_place(ev_s["summary"], g["base"]):
+                    try:
+                        service.events().delete(calendarId=SZEMUD_CALENDAR_ID, eventId=ev_s["id"]).execute()
+                        employee_assigned_uids -= set(g["uids"])
+                        print(f"  ↩️ Blokada właściciela – przeniesiono z Szemud do głównego: [{key.split('_')[0]}] {g['base']}")
+                    except Exception as e:
+                        print(f"  ❌ Błąd usuwania z Szemud {g['base']}: {e}")
+                    break
             continue
         body = build_event_body(g, notes, extras, chem_texts)
         body["colorId"] = None  # u sprzątaczek bez koloru flamingo
