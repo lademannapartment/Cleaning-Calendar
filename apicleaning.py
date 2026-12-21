@@ -55,6 +55,11 @@ AUTO_ACTIVATE_NEW_UNITS = True
 CHEM_MARK = "Comiesięczne zliczanie chemii"
 CHEM_DAY_LIMIT = 4                      # maksymalnie tyle adresów z chemią w jednym dniu
 CHEM_EXCLUDE_SUBSTR = ("SZEMUD",)       # adresy, których chemia nigdy nie dotyczy
+# Szemud Więźniów Sztuthofu 18 (obie jednostki) zawsze idą do kalendarza Renata L. (Szemud Calendar),
+# chyba że w aktywnej blokadzie jest „na prośbę właściciela” – wtedy zostają w głównym kalendarzu.
+SZEMUD_CALENDAR_ID = "caca34d99a291615acd2a1717191e02c4bc5577f6952a1805751769ba7c89d29@group.calendar.google.com"
+SZEMUD_ROUTE_PARTS = ("SZEMUD", "SZTUTHOFU 18")
+OWNER_BLOCK_RE = re.compile(r"pro[sś]b[ęe] w[łl]a[sś]ciciela", re.IGNORECASE)
 CHEM_HEADER = f"🧴 {CHEM_MARK.upper()} - policz stany i uzupełnij braki:"
 CHEM_DONE = "✅"
 CHEM_CHECKED = ("TRUE", "TAK", "1", "YES")
@@ -878,6 +883,15 @@ def find_manual_events(events, groups, extra_uids=()):
 
 # ==================== SYNCHRONIZACJA KALENDARZY SPRZĄTACZEK ====================
 
+def szemud_route(g):
+    """True, gdy uborka ma iść bezpośrednio do kalendarza Szemud (Renata L.), a nie do głównego."""
+    base = g["base"].upper()
+    if not all(part in base for part in SZEMUD_ROUTE_PARTS):
+        return False
+    # Aktywna blokada „na prośbę właściciela” – sprzątanie zostaje w głównym kalendarzu (flamingo)
+    return not any(OWNER_BLOCK_RE.search(d or "") for d in g.get("details", []))
+
+
 def sync_employee_calendars(service, groups, notes, extras, chem_texts, employee_cals, today):
     mismatches = []
     today_s = str(today)
@@ -1323,6 +1337,8 @@ def sync_cleanings():
 
     # Kalendarze sprzątaczek dla całego okna skanowania
     employee_cals = load_employee_calendars()
+    if SZEMUD_CALENDAR_ID not in employee_cals.values():
+        employee_cals["Szemud"] = SZEMUD_CALENDAR_ID
     employee_assigned_uids = set()
     employee_events = {}  # emp_name -> lista wydarzeń (tylko gdy pobranie się udało)
     for emp_name, emp_cal_id in employee_cals.items():
@@ -1383,8 +1399,46 @@ def sync_cleanings():
     main_by_uid = index_by_uid(events)
     processed_main_ids = set()
 
+    # 4a. Szemud Więźniów Sztuthofu 18: wprost do kalendarza Renata L. (bez blokady właściciela)
+    szemud_events = get_calendar_events(service, SZEMUD_CALENDAR_ID, today, window_end)
+    if szemud_events is None:
+        print("⚠️ Nie pobrano kalendarza Szemud - wydarzenia Szemud pominięte w tym przebiegu")
+        szemud_events = []
+    szemud_by_uid = index_by_uid(szemud_events)
+    for key, g in groups.items():
+        if not szemud_route(g):
+            continue
+        body = build_event_body(g, notes, extras, chem_texts)
+        body["colorId"] = None  # u sprzątaczek bez koloru flamingo
+        existing_s, conflict_s = find_existing(g["uids"], szemud_by_uid, g["base"], "Szemud", mismatches)
+        if conflict_s and existing_s is None:
+            print(f"  ⛔ Konflikt UID w Szemud – pominięto: [{key.split('_')[0]}] {g['base']}")
+            continue
+        try:
+            if existing_s:
+                body = prepare_body(body, existing_s)
+                service.events().patch(calendarId=SZEMUD_CALENDAR_ID, eventId=existing_s["id"], body=body).execute()
+            else:
+                service.events().insert(calendarId=SZEMUD_CALENDAR_ID, body=body).execute()
+                STATS["added"].append({"date": key.split("_")[0], "summary": body["summary"], "where": "Szemud"})
+                print(f"  ✅ DODANO do Szemud: [{key.split('_')[0]}] {body['summary']}")
+        except Exception as e:
+            print(f"  ❌ Błąd zapisu Szemud {body['summary']}: {e}")
+            continue
+        # Kopia z głównego kalendarza (jeśli była) – usuwamy, żeby nie dublować
+        existing_m, _ = find_existing(g["uids"], main_by_uid, g["base"], "główny", mismatches)
+        if existing_m:
+            try:
+                service.events().delete(calendarId=CALENDAR_ID, eventId=existing_m["id"]).execute()
+                processed_main_ids.add(existing_m["id"])
+                print(f"  ➡️ Przeniesiono z głównego do Szemud: [{key.split('_')[0]}] {g['base']}")
+            except Exception as e:
+                print(f"  ❌ Błąd usuwania z głównego {g['base']}: {e}")
+
     # 4. Dodawanie / aktualizacja w głównym kalendarzu
     for key, g in groups.items():
+        if szemud_route(g):
+            continue
         if any(u in employee_assigned_uids for u in g["uids"]):
             print(f"  ⏭️ Pominięto w głównym (przypisane do pań sprzątających): [{key.split('_')[0]}] {g['base']}")
             continue
