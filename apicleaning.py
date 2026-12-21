@@ -79,6 +79,7 @@ CHEM_FORCE_DAY = {
 CHEM_EXTRA_NOTES = {
     "POW 3A": "Duży magazyn + 16 i apartament, jeśli jest dostępny.",
     "POW 3B": "Duży magazyn + 65, 64 i apartamenty, które akurat są dostępne.",
+    "TRAKT ŚW. WOJCIECHA 99/3A": "Chemię trzeba policzyć zarówno w apartamentach, jak i w pokoju na tym adresie.",
 }
 
 DEFAULT_CHEM_TEXT = """Miejsca trudnodostępne: W pomieszczeniach o niskim standardzie (brak światła, piwnice, obecność insektów/gryzoni) nie ma obowiązku ręcznego liczenia na miejscu. Proszę o wykonanie wyraźnych zdjęć zapasów – stan zostanie zliczony online na ich podstawie.
