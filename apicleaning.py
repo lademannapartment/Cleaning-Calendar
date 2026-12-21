@@ -80,11 +80,18 @@ CHEM_EXTRA_NOTES = {
     "POW 3A": "Duży magazyn + 16 i apartament, jeśli jest dostępny.",
     "POW 3B": "Duży magazyn + 65, 64 i apartamenty, które akurat są dostępne.",
     "TRAKT ŚW. WOJCIECHA 99/3A": "Chemię trzeba policzyć zarówno w apartamentach, jak i w pokoju na tym adresie.",
+    "DŁUGI TARG 25/27 M.8": "Chemię liczymy w mieszkaniu 8 i 12 – pokoje i apartamenty trzeba policzyć razem.",
+    "DŁUGI TARG 25/27 M.12": "Chemię liczymy w mieszkaniu 8 i 12 – pokoje i apartamenty trzeba policzyć razem.",
 }
 
-# Adresy (klucze CHEM_MERGE), gdzie w dniu z kilkoma apartamentami każda uborka dostaje dopisek o chemii
-CHEM_MULTI_UNIT_ADDRS = {"SEREDYŃSKIEGO 13/6"}
-CHEM_MULTI_UNIT_NOTE = "Dziś na tym adresie jest kilka apartamentów – chemię trzeba policzyć w każdym z nich."
+# Zestawy adresów: gdy w tym samym dniu jest więcej niż jedna uborka z zestawu,
+# każda z nich dostaje dopisek (klucze dopasowywane przez addr_match).
+CHEM_SAME_DAY_NOTES = [
+    ({"SEREDYŃSKIEGO 13/6"},
+     "Dziś na tym adresie jest kilka apartamentów – chemię trzeba policzyć w każdym z nich."),
+    ({"DŁUGI TARG 25/27 M.8", "DŁUGI TARG 25/27 M.12"},
+     "Dziś chemię liczymy zarówno w mieszkaniu 8, jak i 12."),
+]
 
 DEFAULT_CHEM_TEXT = """Miejsca trudnodostępne: W pomieszczeniach o niskim standardzie (brak światła, piwnice, obecność insektów/gryzoni) nie ma obowiązku ręcznego liczenia na miejscu. Proszę o wykonanie wyraźnych zdjęć zapasów – stan zostanie zliczony online na ich podstawie.
 
@@ -722,17 +729,17 @@ def build_groups(apartments):
         stays = by_item.get(apt["item_id"], []) + locks_map.get(apt["item_id"], [])
         add_stays_to_groups(stays, groups, full_name, base, room, today, window_end)
 
-    # Adresy, gdzie przy kilku apartamentach tego samego dnia każda uborka ma dopisek o chemii
-    per_day = defaultdict(list)
-    for key, g in groups.items():
-        day_s, _ = key.split("_", 1)
-        addr = chem_addr(g["base"]).upper()
-        if addr in CHEM_MULTI_UNIT_ADDRS:
-            per_day[(day_s, addr)].append(g)
-    for gs in per_day.values():
-        if len(gs) > 1:
-            for g in gs:
-                g["multi_note"] = True
+    # Zestawy adresów z dopiskiem: przy >1 uborce z zestawu tego dnia każda dostaje dopisek
+    for addrs, text in CHEM_SAME_DAY_NOTES:
+        per_day = defaultdict(list)
+        for key, g in groups.items():
+            day_s, _ = key.split("_", 1)
+            if any(addr_match(a, g["base"]) for a in addrs):
+                per_day[day_s].append(g)
+        for gs in per_day.values():
+            if len(gs) > 1:
+                for g in gs:
+                    g["multi_note"] = text
 
     return groups, data_incomplete, notes
 
@@ -766,7 +773,7 @@ def build_event_body(g, notes, extras, chem_texts):
     lines = ([f"💡 Uwagi: {note}"] if note else []) + ([f"➕ Dodatkowe zadania: {extra}"] if extra else [])
     lines = (lines + [""] if lines else []) + g["details"]
     if g.get("multi_note"):
-        lines += ["", CHEM_MULTI_UNIT_NOTE]
+        lines += ["", g["multi_note"]]
     if g.get("chem"):
         chem_txt = find_in(g["base"], chem_texts) or DEFAULT_CHEM_TEXT
         extra = next((v for k, v in CHEM_EXTRA_NOTES.items() if addr_match(k, g["base"])), "")
