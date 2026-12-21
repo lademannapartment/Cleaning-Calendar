@@ -82,6 +82,10 @@ CHEM_EXTRA_NOTES = {
     "TRAKT ŚW. WOJCIECHA 99/3A": "Chemię trzeba policzyć zarówno w apartamentach, jak i w pokoju na tym adresie.",
 }
 
+# Adresy (klucze CHEM_MERGE), gdzie w dniu z kilkoma apartamentami każda uborka dostaje dopisek o chemii
+CHEM_MULTI_UNIT_ADDRS = {"SEREDYŃSKIEGO 13/6"}
+CHEM_MULTI_UNIT_NOTE = "Dziś na tym adresie jest kilka apartamentów – chemię trzeba policzyć w każdym z nich."
+
 DEFAULT_CHEM_TEXT = """Miejsca trudnodostępne: W pomieszczeniach o niskim standardzie (brak światła, piwnice, obecność insektów/gryzoni) nie ma obowiązku ręcznego liczenia na miejscu. Proszę o wykonanie wyraźnych zdjęć zapasów – stan zostanie zliczony online na ich podstawie.
 
 Priorytet spożywczy: Artykuły takie jak kawa, cukier, herbata, sól i pieprz należy niezwłocznie dostarczyć „do góry” (do części użytkowej), aby były dostępne dla gości/pracowników.
@@ -718,6 +722,18 @@ def build_groups(apartments):
         stays = by_item.get(apt["item_id"], []) + locks_map.get(apt["item_id"], [])
         add_stays_to_groups(stays, groups, full_name, base, room, today, window_end)
 
+    # Adresy, gdzie przy kilku apartamentach tego samego dnia każda uborka ma dopisek o chemii
+    per_day = defaultdict(list)
+    for key, g in groups.items():
+        day_s, _ = key.split("_", 1)
+        addr = chem_addr(g["base"]).upper()
+        if addr in CHEM_MULTI_UNIT_ADDRS:
+            per_day[(day_s, addr)].append(g)
+    for gs in per_day.values():
+        if len(gs) > 1:
+            for g in gs:
+                g["multi_note"] = True
+
     return groups, data_incomplete, notes
 
 
@@ -749,6 +765,8 @@ def build_event_body(g, notes, extras, chem_texts):
     note, extra = find_in(g["base"], notes), find_in(g["base"], extras)
     lines = ([f"💡 Uwagi: {note}"] if note else []) + ([f"➕ Dodatkowe zadania: {extra}"] if extra else [])
     lines = (lines + [""] if lines else []) + g["details"]
+    if g.get("multi_note"):
+        lines += ["", CHEM_MULTI_UNIT_NOTE]
     if g.get("chem"):
         chem_txt = find_in(g["base"], chem_texts) or DEFAULT_CHEM_TEXT
         extra = next((v for k, v in CHEM_EXTRA_NOTES.items() if addr_match(k, g["base"])), "")
