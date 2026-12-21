@@ -73,6 +73,12 @@ CHEM_MERGE = {
     "POW 3B/": "POW 3B",
 }
 
+# Dni świąteczne/wolne, w które chemii nie planujemy (nawet jeśli jest uborka)
+CHEM_NO_DAYS = {
+    date(2026, 12, 24), date(2026, 12, 25), date(2026, 12, 26), date(2026, 12, 31),
+    date(2027, 1, 1),
+}
+
 # Jednorazowe wymuszenie dnia chemii: adres -> data. Działa tylko gdy uborka tego dnia istnieje.
 CHEM_FORCE_DAY = {
     "ZAKOPIAŃSKA 26A/7": date(2026, 11, 8),
@@ -1070,7 +1076,8 @@ def cleanings_in_month(groups, today):
     for key in groups:
         day_s, b = key.split("_", 1)
         d = date.fromisoformat(day_s)
-        if today <= d <= month_end and not chem_day_blocked(chem_addr(b).upper(), d, groups[key]["rooms"]):
+        if (today <= d <= month_end and d not in CHEM_NO_DAYS
+                and not chem_day_blocked(chem_addr(b).upper(), d, groups[key]["rooms"])):
             by_addr[chem_addr(b).upper()].add(d)
     return {b: sorted(ds) for b, ds in by_addr.items()}
 
