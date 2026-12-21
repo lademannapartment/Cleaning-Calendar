@@ -767,18 +767,6 @@ def build_groups(apartments):
                 for g in gs:
                     g["multi_note"] = text
 
-    # Pow 3A i Pow 3B tego samego dnia: każda uborka z obu budynków dostaje dopisek
-    by_day_bld = defaultdict(list)
-    for key, g in groups.items():
-        day_s, _ = key.split("_", 1)
-        bld = building_of(g["base"])
-        if bld:
-            by_day_bld[day_s].append((bld, g))
-    for items in by_day_bld.values():
-        if {b for b, _ in items} >= {"3A", "3B"}:
-            for _, g in items:
-                g["multi_note"] = CHEM_BOTH_BUILDINGS_NOTE
-
     return groups, data_incomplete, notes
 
 
@@ -1195,6 +1183,17 @@ def apply_chem_to_groups(plan, groups):
             if day_s == f"{day:%Y-%m-%d}" and chem_addr(gb).upper() == b:
                 groups[key]["chem"] = True
                 break  # jedna uborka na adres = jedna chemia
+
+    # Pow 3A i Pow 3B: dopisek tylko na uborkach z chemią tego samego dnia w obu budynkach
+    chem_by_day = defaultdict(set)
+    for key, g in groups.items():
+        bld = building_of(g["base"])
+        if bld and g.get("chem"):
+            chem_by_day[key.split("_", 1)[0]].add(bld)
+    for key, g in groups.items():
+        bld = building_of(g["base"])
+        if bld and g.get("chem") and {"3A", "3B"} <= chem_by_day[key.split("_", 1)[0]]:
+            g["multi_note"] = CHEM_BOTH_BUILDINGS_NOTE
 
 
 # ==================== EXCEL + EMAIL ====================
