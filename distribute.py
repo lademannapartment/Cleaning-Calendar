@@ -112,8 +112,9 @@ def read_grafik():
 
 
 def calendar_for(name, calendars):
-    """Nazwa z siatki (np. „Amelia B.”) -> (nazwa kalendarza, id) albo (None, None)."""
-    n = norm(name)
+    """Nazwa z siatki (np. „Amelia B.”) -> (nazwa kalendarza, id) albo (None, None).
+    Dopisek „tylko …” w nagłówku (np. „Renata L. tylko Szemud”) to tylko opis dla ludzi – pomijamy go przy szukaniu."""
+    n = norm(re.split(r"\s+tylko\b", name, maxsplit=1, flags=re.IGNORECASE)[0])
     for cal_name, cal_id in calendars.items():
         c = norm(cal_name)
         if c == n or c.startswith(n + " "):
