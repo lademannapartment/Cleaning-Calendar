@@ -89,9 +89,18 @@ def read_grafik():
     i_main = col_exact("Główna Pani")
     i_sub = col_exact("Zastępstwo")
     i_wknd = next((i for i, h in enumerate(header) if h.lower().startswith("zastępstwo weekend")), None)
-    i_date = col_exact("DATA")
-    i_count = col_exact("Ilość pań w pracy")
-    people = {i: h for i, h in enumerate(header) if i > i_count and h}
+    # Grafik ma kilka bloków miesięcy obok siebie (każdy: DZIEN, DATA, Ilość pań, potem panie).
+    # Każdy blok ma własne kolumny osób - czytamy je osobno, żeby nie mieszać miesięcy.
+    blocks = []
+    for d_i, h in enumerate(header):
+        if h != "DATA":
+            continue
+        people = {}
+        j = d_i + 2  # po DATA i „Ilość pań w pracy”
+        while j < len(header) and header[j] and header[j] not in ("DZIEN", "DATA"):
+            people[j] = header[j]
+            j += 1
+        blocks.append((d_i, people))
 
     addr_rows, day_grid = {}, {}
     for r in rows[hdr_i + 1:]:
@@ -105,9 +114,10 @@ def read_grafik():
                 print(f"⚠️ Różne dane w arkuszu dla „{addr}”: {addr_rows[addr]} vs {entry} – bierzemy pierwsze")
             addr_rows.setdefault(addr, entry)
 
-        d = cell(r[i_date]) if len(r) > i_date else ""
-        if re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", d) and d not in day_grid:
-            day_grid[d] = {people[i]: cell(r[i]) if i < len(r) else "" for i in people}
+        for d_i, people in blocks:
+            d = cell(r[d_i]) if len(r) > d_i else ""
+            if re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", d) and d not in day_grid:
+                day_grid[d] = {name: (cell(r[i]) if i < len(r) else "") for i, name in people.items()}
     return addr_rows, day_grid
 
 
@@ -144,12 +154,14 @@ def manual_entry_for(base, events):
     return None
 
 
-def run(date_s, mode, only_cleaners):
+def run(date_s, mode, only_cleaners, main_only=False):
     target = date.fromisoformat(date_s)
     dry = mode != "apply"
     print(f"{'DRY-RUN' if dry else 'APPLY'} – rozdzielanie na {target:%d.%m.%Y}")
     if only_cleaners:
         print(f"Tylko: {', '.join(only_cleaners)}")
+    if main_only:
+        print("Tryb: tylko główna pani (zastępstwa pomijamy)")
 
     creds = ac.get_credentials()
     service = build("calendar", "v3", credentials=creds)
@@ -239,6 +251,8 @@ def run(date_s, mode, only_cleaners):
             continue
         main, sub, wknd = addr_rows[sheet_addr]
         cands = [main, sub] + ([wknd] if weekend and wknd else [])
+        if main_only:
+            cands = [main]
 
         chosen = None
         for name in cands:
@@ -484,19 +498,59 @@ def run_suggest():
     print("Gotowe.")
 
 
+def revert(date_s, apply):
+    """Zdejmuje uborki z kalendarzy sprzątaczek na dany dzień (tylko wydarzenia z UID).
+    Ręczne wpisy (bez UID) zostają. Po usunięciu sync_cleanings() dopisze je z powrotem do głównego."""
+    target = date.fromisoformat(date_s)
+    print(f"{'REVERT-APPLY' if apply else 'REVERT-DRY'} – zdejmowanie uborek z kalendarzy sprzątaczek na {target:%d.%m.%Y}")
+    service = build("calendar", "v3", credentials=ac.get_credentials())
+    calendars = ac.load_employee_calendars()
+    if not calendars:
+        sys.exit("❌ Brak kalendarzy sprzątaczek w zakładce „ID Cleaning”.")
+    to_remove = []
+    for name, cid in calendars.items():
+        evs = ac.get_calendar_events(service, cid, target, target)
+        if evs is None:
+            sys.exit(f"❌ Nie udało się odczytać kalendarza „{name}” – przerwano.")
+        for ev in evs:
+            if ac.extract_uids_from_description(ev["description"]):
+                to_remove.append((name, cid, ev))
+    for name, _, ev in to_remove:
+        print(f"➖ {name}: {ev['summary']}")
+    print(f"Do zdjęcia: {len(to_remove)}")
+    if not apply:
+        print("REVERT-DRY – nic nie usunięto.")
+        return
+    ok, fail = 0, 0
+    for name, cid, ev in to_remove:
+        try:
+            service.events().delete(calendarId=cid, eventId=ev["id"]).execute()
+            ok += 1
+        except Exception as e:
+            fail += 1
+            print(f"❌ Błąd usuwania {name}: {ev['summary']}: {e}")
+    print(f"Usunięto: {ok}, błędy: {fail}. Teraz uruchom synchronizację – dopisze uborki do głównego kalendarza.")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--date", default="", help="YYYY-MM-DD (dla dry-run/apply)")
-    p.add_argument("--mode", choices=["dry-run", "apply", "suggest"], default="dry-run")
+    p.add_argument("--mode", choices=["dry-run", "apply", "suggest", "revert-dry", "revert-apply"], default="dry-run")
     p.add_argument("--cleaners", default="", help="opcjonalnie: tylko te panie, po przecinku")
+    p.add_argument("--main-only", action="store_true", help="przypisuj tylko, gdy pani jest główną (bez zastępstw)")
     a = p.parse_args()
     if a.mode == "suggest":
         run_suggest()
         return
+    if a.mode in ("revert-dry", "revert-apply"):
+        if not a.date:
+            sys.exit("❌ Podaj --date dla cofania.")
+        revert(a.date, apply=a.mode == "revert-apply")
+        return
     if not a.date:
         sys.exit("❌ Podaj --date dla trybu dry-run/apply.")
     only = [x.strip() for x in a.cleaners.split(",") if x.strip()]
-    run(a.date, a.mode, only)
+    run(a.date, a.mode, only, main_only=a.main_only)
 
 
 if __name__ == "__main__":
