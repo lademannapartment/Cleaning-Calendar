@@ -842,7 +842,8 @@ def build_event_body(g, notes, extras, chem_texts):
     note, extra = find_in(g["base"], notes), find_in(g["base"], extras)
     lines = ([f"💡 Uwagi: {note}"] if note else []) + ([f"➕ Dodatkowe zadania: {extra}"] if extra else [])
     lines = (lines + [""] if lines else []) + g["details"]
-    if g.get("multi_note"):
+    # Dopisek „dziś chemię liczymy…” tylko wtedy, gdy chemia faktycznie jest na tej uborce
+    if g.get("multi_note") and g.get("chem"):
         lines += ["", f"<b>⚠️ {g['multi_note']}</b>"]
     if g.get("monthly_task"):
         lines += ["", f"<b>🗓️ {g['monthly_task']}</b>"]
