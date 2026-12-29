@@ -627,8 +627,15 @@ def is_done_in_sheet(base, sheet_done):
     return any(addr_match(s, base) for s in sheet_done)
 
 
+def normalize_unit_name(text):
+    """Ujednolicenie zapisu nazw z OBAPI: zwykłe i niełamliwe spacje, „25/27m.12” -> „25/27 m.12”."""
+    t = (text or "").replace("\xa0", " ").replace("\u200b", "")
+    t = re.sub(r"(\d)(m\.)", r"\1 \2", t, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def parse_apartment_name(name):
-    full = name.split("+")[0].strip()
+    full = normalize_unit_name(name.split("+")[0])
     if re.search(r"\((?:A|B|C|D|K[1-4])\)", full, re.I) or "APARTMENT" in full.upper():
         return full, ""
     if "(" in full and ")" in full:
