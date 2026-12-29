@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import unicodedata
 import smtplib
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -591,8 +592,14 @@ def load_employee_calendars():
     return calendars
 
 
+def strip_diacritics(text):
+    """„Długi” i „Dlugi” to ten sam adres – Ł nie rozkłada się przez NFKD, więc mapujemy ręcznie."""
+    t = (text or "").replace("Ł", "L").replace("ł", "l")
+    return "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
+
+
 def addr_key(text):
-    s = re.sub(r"\([^()]*\)", "", text or "").upper()
+    s = re.sub(r"\([^()]*\)", "", strip_diacritics(text)).upper()
     s = re.sub(r"\bGDYNIA\b", "", s)
     s = re.sub(r"\bPOW\b", "POWSTAŃCÓW WARSZAWSKICH", s)
     s = re.sub(r"\bROWECKIEGO\b", "GROTA ROWECKIEGO", s)
