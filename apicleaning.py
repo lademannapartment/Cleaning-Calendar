@@ -788,7 +788,8 @@ def build_groups(apartments):
             if any(addr_match(a, g["base"]) for a in addrs):
                 per_day[day_s].append(g)
         for gs in per_day.values():
-            if len(gs) > 1:
+            # Liczymy różne jednostki (adresy), nie uborki: dwie rezerwacje w tym samym mieszkaniu to nadal jedna jednostka
+            if len({g["base"] for g in gs}) > 1:
                 for g in gs:
                     g["multi_note"] = text
 
