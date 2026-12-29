@@ -63,6 +63,12 @@ SZEMUD_ROUTE_PARTS = ("SZEMUD", "SZTUTHOFU 18")
 # Pełna reguła: „na prośbę właściciela” + dni (pon–piątek / weekend). Samo „blokada na prośbę właścicieli” nie wystarcza.
 OWNER_BLOCK_RE = re.compile(r"pro[sś]b[ęe]\s+w[łl]a[sś]ci", re.IGNORECASE)
 OWNER_BLOCK_DAYS_RE = re.compile(r"weekend", re.IGNORECASE)
+
+# Zadania raz w miesiącu: dopisek tylko przy pierwszej uborce danego adresu w miesiącu
+MONTHLY_TASKS = [
+    ("SOPOT ŻEROMSKIEGO 43/26",
+     "Raz w miesiącu: zweryfikuj nawilżacze powietrza we wszystkich pokojach i częściach wspólnych."),
+]
 CHEM_HEADER = f"🧴 {CHEM_MARK.upper()} - policz stany i uzupełnij braki:"
 CHEM_DONE = "✅"
 CHEM_CHECKED = ("TRUE", "TAK", "1", "YES")
@@ -775,6 +781,18 @@ def build_groups(apartments):
                 for g in gs:
                     g["multi_note"] = text
 
+    # Zadania miesięczne: pierwsza uborka adresu w każdym miesiącu
+    for addr, text in MONTHLY_TASKS:
+        first_in_month = {}
+        for key, g in sorted(groups.items()):
+            if not addr_match(addr, g["base"]):
+                continue
+            month = key.split("_", 1)[0][:7]
+            if month not in first_in_month:
+                first_in_month[month] = g
+        for g in first_in_month.values():
+            g["monthly_task"] = text
+
     return groups, data_incomplete, notes
 
 
@@ -808,6 +826,8 @@ def build_event_body(g, notes, extras, chem_texts):
     lines = (lines + [""] if lines else []) + g["details"]
     if g.get("multi_note"):
         lines += ["", f"<b>⚠️ {g['multi_note']}</b>"]
+    if g.get("monthly_task"):
+        lines += ["", f"<b>🗓️ {g['monthly_task']}</b>"]
     if g.get("chem"):
         chem_txt = find_in(g["base"], chem_texts) or DEFAULT_CHEM_TEXT
         extra = next((v for k, v in CHEM_EXTRA_NOTES.items() if addr_match(k, g["base"])), "")
