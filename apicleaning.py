@@ -84,6 +84,8 @@ CHEM_MERGE = {
     "PAŃSKA 9/4": "PAŃSKA 9/4",                    # (K1) i (K2) to jedno mieszkanie
     "WARYŃSKIEGO 30/31": "WARYŃSKIEGO 30/31",      # M1 i M2 to jedno mieszkanie
     "DŁUGI TARG 25/27 M.8": "DŁUGI TARG 25/27 M.12",  # m.8 i m.12 to jedna chemia (jedna galochka)
+    "CHROBREGO 5A/4": "CHROBREGO 5A/4",  # 5A/4 i 5B/16 to jedna chemia (jedna galochka na wierszu 5B/16)
+    "CHROBREGO 5B/16": "CHROBREGO 5A/4",
     "DŁUGI TARG 25/27 M.12": "DŁUGI TARG 25/27 M.12",
     # Pow 3A i Pow 3B: osobne grupy chemii, każdy budynek jedna galeczka w arkuszu
     "POW 3A/": "POW 3A",
